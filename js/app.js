@@ -234,6 +234,9 @@
       qrLine: $('#qr-line'),
       btnRestart: $('#btn-restart'),
       modalQr: $('#modal-qr'),
+      modalIdle: $('#modal-idle'),
+      idleContinue: $('#idle-continue'),
+      idleNew: $('#idle-new'),
       qrOk: $('#qr-ok'),
       qrBox: $('#qr-box'),
       qrUrl: $('#qr-url'),
@@ -984,19 +987,23 @@
      ================================================================ */
 
   /**
-   * Go back to the "enter" screen after IDLE_RESET_SECONDS without any touch,
-   * click or key. Never while capturing / printing; while the QR code is open
-   * the guest gets QR_IDLE_SECONDS to scan it.
+   * After IDLE_RESET_SECONDS without any touch, click or key the page blurs
+   * and asks "still there?": continue (back to exactly where the guest was,
+   * an open QR code included) or start over (the "enter" screen). Never while
+   * capturing / printing; while the QR code is open the guest gets
+   * QR_IDLE_SECONDS to scan it.
    */
   function scheduleIdle() {
     clearTimeout(S.idleTimer);
-    if (S.screen === 'landing') return;
+    if (S.screen === 'landing' || (el.modalIdle && el.modalIdle.open)) return;
     const seconds = el.modalQr && el.modalQr.open
       ? (CONFIG.QR_IDLE_SECONDS || CONFIG.IDLE_RESET_SECONDS || 10)
       : (CONFIG.IDLE_RESET_SECONDS || 10);
     S.idleTimer = setTimeout(function () {
+      if (S.screen === 'landing') return;
       if (S.busy) { scheduleIdle(); return; } // never interrupt capturing / printing
-      restart();
+      openDialog(el.modalIdle);
+      el.idleContinue.focus({ preventScroll: true });
     }, seconds * 1000);
   }
 
@@ -1241,8 +1248,15 @@
     $$('[data-close]').forEach(function (b) {
       b.addEventListener('click', function () { b.closest('dialog').close(); });
     });
-    // click on the backdrop closes a dialog (except the operator setup)
-    [el.modalQr, el.modalGallery].forEach(function (d) {
+    // "still there?": continue = close it (closing restarts the idle timer), start over = enter screen
+    el.idleContinue.addEventListener('click', function () { el.modalIdle.close(); });
+    el.idleNew.addEventListener('click', function () {
+      el.modalIdle.close();
+      restart();
+    });
+    el.modalIdle.addEventListener('close', scheduleIdle);
+    // click on the backdrop closes a dialog (except the operator setup); for "still there?" that means continue
+    [el.modalQr, el.modalGallery, el.modalIdle].forEach(function (d) {
       d.addEventListener('click', function (e) {
         if (e.target !== d) return;
         const r = d.getBoundingClientRect();
