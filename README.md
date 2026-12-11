@@ -212,6 +212,46 @@ Notes:
 
 ---
 
+## 4b. Hosting on GitHub Pages (no PC server)
+
+GitHub Pages serves the booth over **https** (so the camera works on any
+tablet or PC) but it cannot run PHP: `api/save.php` and `api/cloud.php` do
+nothing there, and nothing is saved in `Captures`. Instead the browser sends
+every strip and video **straight to Google Drive** through the Apps Script:
+
+1. Set up the Apps Script as in section 4 (steps 1-5), and paste the newest
+   `google-drive/Code.gs` (it also lists the featured strips). After every
+   change: **Deploy → Manage deployments → ✏️ Edit → Version: New version →
+   Deploy** (the `/exec` URL stays the same).
+2. In `js/config.js` fill in:
+   - `DRIVE_SCRIPT_URL`: the Web app URL ending in `/exec`
+   - `DRIVE_TOKEN`: the same value as `TOKEN` in the Apps Script
+3. Push the project to GitHub → repository **Settings → Pages** → *Source*:
+   **Deploy from a branch**, branch `main`, folder `/ (root)` → Save.
+4. Open `https://<your-user>.github.io/<repository>/` on the booth device.
+
+What changes on Pages:
+- No "choose Captures folder" setup. After the print, **View QR** shows
+  "uploading…" for a few seconds, then a QR for the Drive file. The video
+  works the same way.
+- The featured strips on the start screen are the newest strips in the Drive
+  folder.
+- If an upload fails (no internet), the photo / video is **downloaded on the
+  booth device** so it is not lost, and the QR window says so.
+- Everything on a public website can be read, including `DRIVE_SCRIPT_URL` and
+  `DRIVE_TOKEN`. The Apps Script therefore only accepts real PNG / MP4 / WebM
+  files named like booth strips, up to 40 MB each and 60 uploads per 10
+  minutes, and only into your folder; nobody can read, change or delete other
+  files through it. Delete junk from the Drive folder if it ever appears, or
+  change the token (in the script and in `config.js`) to lock out old copies.
+- `api/cloud-config.php` is not used on Pages; GitHub would show its contents
+  as plain text, so leave it out of the repository.
+- The XAMPP setup keeps working as before: when `api/save.php` answers, the
+  booth saves on the PC and copies to Drive through `api/cloud.php` (the token
+  then stays on the PC).
+
+---
+
 ## 5. First-time Captures folder setup (operator, without XAMPP only)
 
 With XAMPP Apache this step is not needed: `api/save.php` saves the strips.
@@ -269,6 +309,8 @@ are the files in `Captures`.
 | `VIDEO` | also make the moving MP4 strip with its own QR code (`true`) |
 | `VIDEO_SPEED` | fast-forward speed of the countdown clips (`3` = 3× faster) |
 | `VIDEO_SECONDS` | length of the video file; the clips loop until then (`6`) |
+| `DRIVE_SCRIPT_URL` | Google Apps Script web app URL (`…/exec`); needed on GitHub Pages (`''` = off) |
+| `DRIVE_TOKEN` | the same secret as `TOKEN` in `google-drive/Code.gs` |
 | `DELIVERY_SECONDS` | "PHOTOS DELIVERED HERE IN N SECONDS" |
 | `MAX_LOCAL_RECORDS` | strips kept in the localStorage history |
 | `IDLE_RESET_SECONDS` | go back to the "enter" screen after this much inactivity (10; never while capturing or printing) |

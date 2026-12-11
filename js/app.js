@@ -714,12 +714,13 @@
     if (S.strip && S.strip.url) URL.revokeObjectURL(S.strip.url);
     const url = URL.createObjectURL(blob);
     S.strip = { blob: blob, url: url, filename: filename, save: save, record: record, video: null, cloud: null };
-    if (save.savedTo === 'captures') {
+    if (save.savedTo === 'captures' || save.savedTo === 'drive') {
       const strip = S.strip;
       sendToCloud(strip, filename, function (c) {
         strip.cloud = c;
         if (c.url) BoothStorage.updateRecord(record.id, { cloudUrl: c.url });
-      });
+        else if (save.savedTo === 'drive') BoothStorage.updateRecord(record.id, { savedTo: 'download' });
+      }, blob);
     }
     startVideo(S.strip, { frame: frame, date: date, filter: S.filter, clips: S.clips, stills: S.shots.slice() });
     S.clips = [];
@@ -822,11 +823,15 @@
       BoothStorage.updateRecord(strip.record.id, { videoFilename: name, videoSavedTo: save.savedTo });
       if (!save.ok && S.strip === strip) toast(saveWarning(save), 10000);
       const video = { state: 'ready', filename: name, savedTo: save.savedTo, cloud: null };
-      if (save.savedTo === 'captures' && await BoothStorage.cloudEnabled()) {
+      if ((save.savedTo === 'captures' || save.savedTo === 'drive') && await BoothStorage.cloudEnabled()) {
         strip.video = { state: 'uploading' };
         updateVideoButton();
-        video.cloud = await new Promise(function (resolve) { sendToCloud(null, name, resolve); });
+        video.cloud = await new Promise(function (resolve) { sendToCloud(null, name, resolve, res.blob); });
         if (video.cloud.url) BoothStorage.updateRecord(strip.record.id, { videoCloudUrl: video.cloud.url });
+        else if (save.savedTo === 'drive') {
+          video.savedTo = 'download';
+          BoothStorage.updateRecord(strip.record.id, { videoSavedTo: 'download' });
+        }
       }
       strip.video = video;
     }).catch(function (e) {
@@ -861,12 +866,13 @@
    * Upload a saved file to Google Drive (when api/cloud-config.php is set up).
    * done({state: 'off' | 'ready' | 'failed', url?, error?}) is called once.
    * With a strip, its photo QR button shows "uploading…" meanwhile.
+   * blob: the file itself (needed when the browser uploads straight to Drive).
    */
-  function sendToCloud(strip, filename, done) {
+  function sendToCloud(strip, filename, done, blob) {
     BoothStorage.cloudEnabled().then(function (on) {
       if (!on) { done({ state: 'off' }); return; }
       if (strip) { strip.cloud = { state: 'uploading' }; updateQrButton(); }
-      BoothStorage.cloudUpload(filename).then(function (r) {
+      BoothStorage.cloudUpload(filename, blob).then(function (r) {
         if (!r.ok) console.warn('[app] Google Drive upload failed for ' + filename + ':', r.error);
         done(r.ok ? { state: 'ready', url: r.url } : { state: 'failed', error: r.error });
         updateQrButton();
@@ -925,10 +931,18 @@
     el.qrLine.textContent = cloud && cloud.state === 'failed'
       ? 'Online upload failed: connect to the booth Wi-Fi, then scan'
       : isVideo ? 'Scan to download your video' : 'Scan to download on your phone';
-    const failed = savedTo === 'download';
+    const driveFailed = savedTo === 'drive' && !cloudUrl;
+    const failed = savedTo === 'download' || driveFailed;
     el.qrOk.hidden = failed;
     el.qrError.hidden = !failed;
-    if (failed) {
+    // on a static website there is no local address to fall back to
+    el.qrAnyway.style.display = BoothStorage.getStatus() === 'drive' ? 'none' : '';
+    if (driveFailed || (savedTo === 'download' && BoothStorage.getStatus() === 'drive')) {
+      el.qrErrorText.textContent =
+        'This ' + (isVideo ? 'video' : 'strip') + ' could not be uploaded to Google Drive' +
+        (cloud && cloud.error ? ' (' + cloud.error + ')' : '') + ', so there is no link for phones. ' +
+        'It was downloaded on this device as "' + filename + '". Check the internet connection.';
+    } else if (failed) {
       el.qrErrorText.textContent =
         'This ' + (isVideo ? 'video' : 'strip') + ' could not be saved into the Captures folder, so a phone cannot download it yet. ' +
         'It was downloaded on this computer as "' + filename + '". Move that file into the Captures ' +
@@ -1281,13 +1295,12 @@
     cacheElements();
     startBoil();
     renderSocials();
-    renderFeatured();
     applyFilterUI();
     setMode('select');
     renderFrame(false);
     installKioskGuards();
     bindEvents();
-    initStorage();
+    initStorage().then(renderFeatured, renderFeatured); // featured strips come from the storage in use
     // redraw the preview once the web fonts are in
     Strip.fontsReady().then(function () { renderFrame(false); });
   }

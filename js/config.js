@@ -29,6 +29,16 @@ const CONFIG = {
   IDLE_RESET_SECONDS: 10,   // back to the "enter" screen after this much inactivity
   QR_IDLE_SECONDS: 60,      // longer while the QR code is open, so guests can scan it
 
+  // Google Drive (google-drive/Code.gs web app). Needed on GitHub Pages / any
+  // static website: the browser uploads every strip and video there and the
+  // QR codes open the Drive copy. Leave DRIVE_SCRIPT_URL empty to switch it off.
+  //   DRIVE_SCRIPT_URL: the Web app URL ending in /exec
+  //   DRIVE_TOKEN:      the same value as TOKEN in the Apps Script
+  // On a public website these two values can be read by anyone; the script
+  // only accepts real booth photos/videos, so the worst case is junk strips.
+  DRIVE_SCRIPT_URL: '',
+  DRIVE_TOKEN: '',
+
   // Printed in the footer of every frame, next to the logo.
   COMPANY_NAME: 'FUJI-HAYA ELECTRIC CORP. OF PHILS.',
   COMPANY_LOGO: 'assets/images/logo.png',

@@ -12,6 +12,11 @@
  *    finished strip is written there as strip-YYYYMMDD-HHMMSS-xxxx.png, where
  *    the static server can hand it to phones via view.html.
  *    Browsers without the API fall back to a normal download.
+ *    c) Google Drive only (static hosting such as GitHub Pages, where PHP does
+ *       not run): when CONFIG.DRIVE_SCRIPT_URL is set, every strip and video is
+ *       sent straight from the browser to the Apps Script web app
+ *       (google-drive/Code.gs) and the QR codes open the Drive copy. Nothing
+ *       is kept on the device unless an upload fails (then it is downloaded).
  *
  * 2. localStorage key "photobooth.strips"
  *    Small history records { id, filename, createdAt, filter, frameId, thumb,
@@ -32,7 +37,7 @@
   const SAVE_API = 'api/save.php';
 
   let dirHandle = null;
-  /** 'server' | 'ready' | 'needs-setup' | 'needs-permission' | 'unsupported' */
+  /** 'server' | 'drive' | 'ready' | 'needs-setup' | 'needs-permission' | 'unsupported' */
   let status = 'needs-setup';
 
   /* ---------------------------------------------------- server save */
@@ -98,6 +103,10 @@
   async function init() {
     if (await probeServer()) {
       status = 'server';
+      return status;
+    }
+    if (driveDirect()) {
+      status = 'drive'; // static website: Google Drive is the storage
       return status;
     }
     if (!isSupported()) {
@@ -218,6 +227,10 @@
    * @returns {Promise<{ok:boolean, savedTo:'captures'|'download', filename:string, reason?:string}>}
    */
   async function saveStrip(blob, filename) {
+    if (status === 'drive') {
+      // uploaded to Google Drive by cloudUpload() right after (downloaded if that fails)
+      return { ok: true, savedTo: 'drive', filename: filename };
+    }
     let reason = status === 'unsupported' ? 'unsupported' : 'not-set-up';
     if (status === 'server') {
       try {
@@ -264,6 +277,9 @@
   async function listCaptures(limit) {
     const re = /^strip-[\w-]+\.png$/;
     let names = [];
+    if (status === 'drive') {
+      return listDrive(limit || 4);
+    }
     if (status === 'server') {
       try {
         const res = await fetch(SAVE_API, { cache: 'no-store' });
@@ -349,13 +365,71 @@
     }
   }
 
-  /* ---------- Google Drive copy (api/cloud.php) ---------- */
+  /* ---------- Google Drive copy (api/cloud.php, or straight from the browser) ---------- */
 
   const CLOUD_API = 'api/cloud.php';
   let cloudProbe = null;
 
-  /** True when api/cloud.php is set up with a Google Drive web app. */
+  /** Drive web app set in config.js (needed on static hosting like GitHub Pages). */
+  function driveDirect() {
+    return typeof CONFIG.DRIVE_SCRIPT_URL === 'string' &&
+      /^https?:\/\/\S+$/.test(CONFIG.DRIVE_SCRIPT_URL.trim()) && !!CONFIG.DRIVE_TOKEN;
+  }
+
+  function driveUrl(query) {
+    const base = CONFIG.DRIVE_SCRIPT_URL.trim();
+    return base + (base.indexOf('?') === -1 ? '?' : '&') + query;
+  }
+
+  function blobToBase64(blob) {
+    return new Promise(function (resolve, reject) {
+      const r = new FileReader();
+      r.onload = function () { resolve(String(r.result).slice(String(r.result).indexOf(',') + 1)); };
+      r.onerror = function () { reject(r.error); };
+      r.readAsDataURL(blob);
+    });
+  }
+
+  function driveViewUrl(id) {
+    return 'https://drive.google.com/file/d/' + encodeURIComponent(id) + '/view?usp=sharing';
+  }
+
+  /** Newest strips in the Drive folder, as picture URLs for the featured strips. */
+  async function listDrive(limit) {
+    try {
+      const res = await fetch(driveUrl('action=list&limit=' + limit), { cache: 'no-store' });
+      const data = await res.json();
+      if (!data || !data.ok || !Array.isArray(data.files)) return [];
+      return data.files.slice(0, limit).map(function (f) {
+        return 'https://drive.google.com/thumbnail?id=' + encodeURIComponent(f.id) + '&sz=w600';
+      });
+    } catch (e) {
+      console.warn('[storage] could not list the Drive folder:', e);
+      return [];
+    }
+  }
+
+  /** POST the file to the Apps Script web app (plain-text body: no CORS preflight). */
+  async function driveUpload(blob, filename, signal) {
+    const body = JSON.stringify({ token: CONFIG.DRIVE_TOKEN, name: filename, data: await blobToBase64(blob) });
+    const res = await fetch(CONFIG.DRIVE_SCRIPT_URL.trim(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: body,
+      redirect: 'follow',
+      signal: signal
+    });
+    let data = null;
+    try { data = await res.json(); } catch (e) { /* not JSON */ }
+    if (data && data.ok && /^[\w-]{10,200}$/.test(String(data.id || ''))) {
+      return { ok: true, url: driveViewUrl(data.id) };
+    }
+    return { ok: false, error: (data && data.error) || 'Google answered HTTP ' + res.status };
+  }
+
+  /** True when strips get a Google Drive copy (api/cloud.php set up, or drive mode). */
   function cloudEnabled() {
+    if (status === 'drive') return Promise.resolve(true);
     if (!cloudProbe) {
       cloudProbe = fetch(CLOUD_API, { cache: 'no-store' })
         .then(function (r) { return r.ok ? r.json() : null; })
@@ -366,12 +440,31 @@
   }
 
   /**
-   * Copy a file that is already in Captures to Google Drive.
-   * @returns {Promise<{ok: boolean, url?: string, error?: string}>}
+   * Copy a file to Google Drive: through api/cloud.php (the file is already in
+   * Captures), or in drive mode straight from the browser. In drive mode a
+   * failed upload downloads the file on this device, so it is never lost.
+   * @param {string} filename
+   * @param {Blob} [blob]  the file itself (needed in drive mode)
+   * @returns {Promise<{ok: boolean, url?: string, error?: string, downloaded?: boolean}>}
    */
-  async function cloudUpload(filename, timeoutMs) {
+  async function cloudUpload(filename, blob, timeoutMs) {
     const ctrl = typeof AbortController === 'function' ? new AbortController() : null;
     const timer = ctrl ? setTimeout(function () { ctrl.abort(); }, timeoutMs || 120000) : null;
+    if (status === 'drive') {
+      let r;
+      try {
+        r = await driveUpload(blob, filename, ctrl ? ctrl.signal : undefined);
+      } catch (e) {
+        r = { ok: false, error: e.name === 'AbortError' ? 'the upload took too long' : (e.message || String(e)) };
+      } finally {
+        clearTimeout(timer);
+      }
+      if (!r.ok && blob) {
+        downloadBlob(blob, filename);
+        r.downloaded = true;
+      }
+      return r;
+    }
     try {
       const res = await fetch(CLOUD_API + '?name=' + encodeURIComponent(filename), {
         method: 'POST',
