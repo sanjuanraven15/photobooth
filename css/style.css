@@ -908,6 +908,19 @@ button {
 }
 .modal__actions .btn[hidden] { display: none; }
 
+/* "still there?": the whole page blurs behind it */
+.modal--idle { width: min(480px, 92vw); text-align: center; }
+.modal--idle::backdrop {
+  background: rgba(245, 245, 245, 0.35);
+  -webkit-backdrop-filter: blur(10px) grayscale(0.2);
+  backdrop-filter: blur(10px) grayscale(0.2);
+}
+.idle-text { margin: 0 0 0.4em; font-size: 1em; }
+.idle-actions { flex-direction: row; flex-wrap: wrap; justify-content: center; }
+.idle-actions .btn { min-width: 9em; font-size: 1.1em; }
+.idle-continue,
+.idle-continue:hover { background: var(--navy); color: #fff; }
+
 
 /* QR */
 .qr-box {
