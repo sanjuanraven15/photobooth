@@ -30,8 +30,10 @@ make a WebM video instead. No video is made when the device has no camera.
 Set `VIDEO: false` in `js/config.js` to switch it off.
 
 The landing screen shows the **4 newest strips from the `Captures` folder**,
-and the kiosk returns to that screen by itself after **10 seconds** without a
-touch, click or key (60 seconds while a QR code is open).
+After **20 seconds** without a touch, click or key (60 seconds while a QR code
+is open) the page blurs and asks **"still there?"**: **continue** brings the
+guest back to exactly where they were (an open QR code included), **start
+over** returns to the "enter" screen.
 
 ```
 index.html          kiosk (all booth screens, one page)
@@ -313,7 +315,7 @@ are the files in `Captures`.
 | `DRIVE_TOKEN` | the same secret as `TOKEN` in `google-drive/Code.gs` |
 | `DELIVERY_SECONDS` | "PHOTOS DELIVERED HERE IN N SECONDS" |
 | `MAX_LOCAL_RECORDS` | strips kept in the localStorage history |
-| `IDLE_RESET_SECONDS` | go back to the "enter" screen after this much inactivity (10; never while capturing or printing) |
+| `IDLE_RESET_SECONDS` | after this much inactivity the page blurs and asks "still there?": **continue** (back to where the guest was) or **start over** (the "enter" screen) (20; never while capturing or printing) |
 | `QR_IDLE_SECONDS` | idle time while a QR code is open, so guests have time to scan (60) |
 | `COMPANY_NAME` | name printed on every frame (`FUJI-HAYA ELECTRIC CORP. OF PHILS.`) |
 | `COMPANY_LOGO` | logo printed next to it (`assets/images/logo.png`; a square PNG works best) |
