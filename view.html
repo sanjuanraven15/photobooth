@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f5">
+  <title>Your photostrip</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<!--
+  Phone page opened from the kiosk's QR codes:
+    <PUBLIC_BASE_URL>/view.html?f=strip-YYYYMMDD-HHMMSS-xxxx.png   (photo strip)
+    <PUBLIC_BASE_URL>/view.html?f=strip-YYYYMMDD-HHMMSS-xxxx.mp4   (video strip)
+  It loads the file straight from the Captures folder (the phone cannot see the
+  kiosk's localStorage) and offers a download / share button.
+-->
+<body class="page-view">
+
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M4 20h16"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/></symbol>
+    <symbol id="i-tiktok" viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.6 2.7 2.4 4.4 5 4.6"/></symbol>
+    <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.3 6.7h.01"/></symbol>
+  </svg>
+
+  <header>
+    <svg class="mini-sign" viewBox="0 0 482 114" role="img" aria-label="Photobooth">
+      <g class="ink">
+        <path d="M6 12C150 9 330 13 474 10M471 6C473 40 470 75 472 106M476 103C320 106 160 101 6 104M10 107C8 70 12 40 9 7"/>
+        <path class="thin" d="M21 23C160 21 320 24 459 22M458 20C460 50 457 72 459 93M460 91C330 93 170 90 20 92M22 94C20 70 23 44 21 21"/>
+      </g>
+      <text class="art-sign" x="240" y="76" text-anchor="middle" textLength="392" lengthAdjust="spacingAndGlyphs">PHOTOBOOTH</text>
+    </svg>
+  </header>
+
+  <main class="view-card">
+    <div class="view-status" id="status" role="status" aria-live="polite">
+      <p class="view-status__title" id="status-title">loading your strip…</p>
+      <p id="status-text"></p>
+      <button type="button" class="btn" id="retry-btn" hidden>
+        try again <svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg>
+      </button>
+    </div>
+
+    <img class="view-strip" id="strip-img" alt="Your photostrip" hidden>
+    <video class="view-strip" id="strip-video" aria-label="Your video strip" hidden
+           autoplay muted loop playsinline controls preload="auto"></video>
+
+    <div class="view-actions" id="actions" hidden>
+      <button type="button" class="btn" id="download-btn">
+        download <svg class="icon" aria-hidden="true"><use href="#i-download"/></svg>
+      </button>
+    </div>
+    <p class="ios-hint" id="ios-hint" hidden>Tap and hold the photo → Save to Photos</p>
+  </main>
+
+  <!-- social profile links (only shown when CONFIG.SOCIALS has handles) -->
+  <footer class="view-credit" id="credit"></footer>
+
+  <script src="js/config.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      // Only accept our own file names: blocks "../", other folders and other file types.
+      var VALID = /^strip-[\w-]+\.(png|mp4|webm)$/;
+      var cfg = typeof CONFIG !== 'undefined' ? CONFIG : {}; // const globals are not on window
+      var dir = cfg.CAPTURES_DIR || 'Captures';
+      var filename = new URLSearchParams(location.search).get('f') || '';
+      var blob = null;
+      var isVideo = /\.(mp4|webm)$/.test(filename);
+      var mime = isVideo ? (/\.webm$/.test(filename) ? 'video/webm' : 'video/mp4') : 'image/png';
+      var what = isVideo ? 'video' : 'strip';
+
+      var $ = function (id) { return document.getElementById(id); };
+      var statusBox = $('status');
+      var statusTitle = $('status-title');
+      var statusText = $('status-text');
+      var retryBtn = $('retry-btn');
+      var img = $('strip-img');
+      var vid = $('strip-video');
+      var actions = $('actions');
+      var iosHint = $('ios-hint');
+      var downloadBtn = $('download-btn');
+
+      var isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      function showStatus(title, text, canRetry) {
+        statusBox.hidden = false;
+        statusTitle.textContent = title;
+        statusText.textContent = text || '';
+        statusText.hidden = !text;
+        retryBtn.hidden = !canRetry;
+        img.hidden = true;
+        vid.hidden = true;
+        actions.hidden = true;
+        iosHint.hidden = true;
+      }
+
+      function showStrip(src) {
+        var el = isVideo ? vid : img;
+        function shown() {
+          statusBox.hidden = true;
+          el.hidden = false;
+          actions.hidden = false;
+          iosHint.hidden = !isIOS;
+        }
+        function failed() {
+          showStatus('couldn’t show your ' + what, 'Please try again.', true);
+        }
+        if (isVideo) {
+          vid.onloadeddata = shown;
+          vid.onerror = failed;
+          vid.src = src;
+          vid.load();
+        } else {
+          img.onload = shown;
+          img.onerror = failed;
+          img.src = src;
+        }
+      }
+
+      async function load() {
+        if (!VALID.test(filename)) {
+          showStatus('hmm, that link looks wrong', 'Please scan the QR code on the photobooth again.', false);
+          return;
+        }
+        if (isVideo) {
+          document.title = 'Your video strip';
+          iosHint.textContent = 'Tap download → Save Video, or tap and hold the video';
+        }
+        showStatus('loading your ' + what + '…', '', false);
+        var path = dir + '/' + encodeURIComponent(filename);
+        try {
+          var res = await fetch(path, { cache: 'no-store' });
+          if (res.status === 404) {
+            showStatus(isVideo ? 'Video not ready yet, it is still being made' : 'Photo not found yet, it may still be printing',
+              'Wait a few seconds, then press try again.', true);
+            return;
+          }
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          blob = await res.blob();
+          // Use the real file URL so iOS "Save to Photos" on long-press works.
+          showStrip(path);
+        } catch (e) {
+          showStatus('couldn’t load your ' + what,
+            'Make sure your phone is on the same Wi-Fi as the photobooth, then try again.', true);
+        }
+      }
+
+      function saveWithLink() {
+        var url = URL.createObjectURL(blob);
+        var a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        a.rel = 'noopener';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 30000);
+      }
+
+      async function download() {
+        if (!blob) return;
+        // Native share sheet first where it exists (it offers "Save image" on phones).
+        try {
+          var file = new File([blob], filename, { type: mime });
+          if (navigator.canShare && navigator.share && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: isVideo ? 'My video strip' : 'My photostrip' });
+            return;
+          }
+        } catch (e) {
+          if (e && e.name === 'AbortError') return; // the user closed the share sheet
+        }
+        saveWithLink();
+      }
+
+      function handleOf(value) {
+        return String(value || '').trim().replace(/^@/, '');
+      }
+
+      function renderCredit() {
+        var socials = cfg.SOCIALS || {};
+        var links = [
+          { key: 'tiktok', label: 'TikTok', handle: handleOf(socials.tiktok), url: 'https://www.tiktok.com/@' },
+          { key: 'instagram', label: 'Instagram', handle: handleOf(socials.instagram), url: 'https://www.instagram.com/' }
+        ];
+        var footer = $('credit');
+        links.forEach(function (s) {
+          if (!s.handle) return;
+          var a = document.createElement('a');
+          a.href = /^https?:\/\//.test(s.handle) ? s.handle : s.url + encodeURIComponent(s.handle);
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.setAttribute('aria-label', s.label + ' @' + s.handle);
+          a.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-' + s.key + '"/></svg>';
+          a.appendChild(document.createTextNode(/^https?:\/\//.test(s.handle) ? s.label : '@' + s.handle));
+          footer.appendChild(a);
+        });
+      }
+
+      retryBtn.addEventListener('click', load);
+      downloadBtn.addEventListener('click', download);
+      renderCredit();
+      load();
+    })();
+  </script>
+</body>
+</html>
