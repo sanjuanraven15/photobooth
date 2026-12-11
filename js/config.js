@@ -36,8 +36,8 @@ const CONFIG = {
   //   DRIVE_TOKEN:      the same value as TOKEN in the Apps Script
   // On a public website these two values can be read by anyone; the script
   // only accepts real booth photos/videos, so the worst case is junk strips.
-  DRIVE_SCRIPT_URL: '',
-  DRIVE_TOKEN: '',
+  DRIVE_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzxqE4d2qL4a6Ywcq6a0E9E00bOJgB992KL4O2oqyKTaF4Y3q2ayKz8v3RI8eOvU6g3/exec',
+  DRIVE_TOKEN: '1bca8103b7c119ef015d3328620df42cef2e3321',
 
   // Printed in the footer of every frame, next to the logo.
   COMPANY_NAME: 'FUJI-HAYA ELECTRIC CORP. OF PHILS.',
