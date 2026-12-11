@@ -366,6 +366,16 @@
     </div>
   </dialog>
 
+  <!-- after IDLE_RESET_SECONDS without a touch: the page blurs, the guest can carry on or start over -->
+  <dialog class="modal modal--idle" id="modal-idle" aria-labelledby="idle-title" aria-describedby="idle-text">
+    <h2 class="modal__title" id="idle-title">still there?</h2>
+    <p class="modal__note idle-text" id="idle-text">Pick up where you left off, or start over for new photos.</p>
+    <div class="modal__actions idle-actions">
+      <button type="button" class="btn idle-continue" id="idle-continue">continue <svg class="icon" aria-hidden="true"><use href="#i-right"/></svg></button>
+      <button type="button" class="btn" id="idle-new">start over <svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg></button>
+    </div>
+  </dialog>
+
   <!-- operator gallery (press G on the landing screen) -->
   <dialog class="modal modal--gallery" id="modal-gallery" aria-labelledby="gallery-title">
     <button type="button" class="modal__close" data-close aria-label="Close">
