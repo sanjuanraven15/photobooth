@@ -1,0 +1,416 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <!-- Kiosk: no pinch zoom, fit notches -->
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f5f5">
+  <title>Photobooth</title>
+  <link rel="preload" href="assets/fonts/montserrat-latin-300-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="kiosk">
+
+  <!-- ================================================================
+       Icon sprite: small line icons used by buttons (stroke = currentColor)
+       ================================================================ -->
+  <svg class="sprite" aria-hidden="true" focusable="false">
+    <!-- "line boil": two slightly different redraws of the ink, swapped every
+         150 ms by app.js so the hand-drawn booth looks alive -->
+    <filter id="boil-a" x="-3%" y="-3%" width="106%" height="106%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="4" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <filter id="boil-b" x="-3%" y="-3%" width="106%" height="106%" color-interpolation-filters="sRGB">
+      <feTurbulence type="fractalNoise" baseFrequency="0.03" numOctaves="2" seed="11" result="noise"/>
+      <feDisplacementMap in="SourceGraphic" in2="noise" scale="3.2" xChannelSelector="R" yChannelSelector="G"/>
+    </filter>
+    <symbol id="i-enter" viewBox="0 0 24 24"><path d="M14 4h3.5A2.5 2.5 0 0 1 20 6.5v11a2.5 2.5 0 0 1-2.5 2.5H14"/><path d="M4 12h11"/><path d="M11 8l4 4-4 4"/></symbol>
+    <symbol id="i-print" viewBox="0 0 24 24"><path d="M6 9V3h12v6"/><path d="M6 18H4.5A2.5 2.5 0 0 1 2 15.5v-4A2.5 2.5 0 0 1 4.5 9h15a2.5 2.5 0 0 1 2.5 2.5v4a2.5 2.5 0 0 1-2.5 2.5H18"/><path d="M6 14h12v7H6z"/></symbol>
+    <symbol id="i-qr" viewBox="0 0 24 24"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3z"/><path d="M14 14h3v3h-3zM20 14v.5M14 20.5v.5M17.5 17.5H21V21h-3.5z"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15.4-6.4L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15.4 6.4L3 16"/><path d="M3 21v-5h5"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+    <symbol id="i-left" viewBox="0 0 24 24"><path d="M15 4l-8 8 8 8"/></symbol>
+    <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 4l8 8-8 8"/></symbol>
+    <symbol id="i-fullscreen" viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6.5A1.5 1.5 0 0 1 4.5 5H9l2 2.5h8.5A1.5 1.5 0 0 1 21 9v9.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/></symbol>
+    <symbol id="i-tiktok" viewBox="0 0 24 24"><path d="M14 3v11.5a3.5 3.5 0 1 1-3.5-3.5"/><path d="M14 3c.6 2.7 2.4 4.4 5 4.6"/></symbol>
+    <symbol id="i-instagram" viewBox="0 0 24 24"><rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><path d="M17.3 6.7h.01"/></symbol>
+  </svg>
+
+  <main id="app">
+
+    <!-- ==============================================================
+         SCREEN 1 — Landing: the booth from the outside
+         ============================================================== -->
+    <section class="screen is-active" id="screen-landing" data-screen="landing" aria-labelledby="landing-title">
+      <h1 id="landing-title" class="sr-only">Photobooth</h1>
+
+      <div class="stage stage--booth" style="--vw:690; --vh:640">
+        <svg class="art" viewBox="0 0 690 640" aria-hidden="true" focusable="false">
+          <!-- sign box (double outline) -->
+          <g class="ink">
+            <path d="M6 12C150 9 330 13 474 10M471 6C473 40 470 75 472 106M476 103C320 106 160 101 6 104M10 107C8 70 12 40 9 7"/>
+            <path class="thin" d="M21 23C160 21 320 24 459 22M458 20C460 50 457 72 459 93M460 91C330 93 170 90 20 92M22 94C20 70 23 44 21 21"/>
+          </g>
+          <text class="art-sign" x="240" y="76" text-anchor="middle" textLength="392" lengthAdjust="spacingAndGlyphs">PHOTOBOOTH</text>
+
+          <!-- posts holding the sign on the roof -->
+          <path class="ink thin" d="M60 104L59 121M71 105L72 121M381 104L382 121M393 105L392 121"/>
+
+          <!-- booth body, roof strip and column walls -->
+          <g class="ink">
+            <path d="M8 121C200 118 480 123 680 119M677 117C679 300 675 470 678 631M681 628C460 631 220 626 6 630M10 633C12 450 8 280 11 118"/>
+            <path d="M11 149C230 146 450 150 676 147"/>
+            <path d="M334 150C336 300 332 470 335 628"/>
+            <path d="M545 148C547 300 543 480 546 628"/>
+          </g>
+
+          <!-- left column: display window -->
+          <g class="ink">
+            <path d="M54 171C130 169 220 172 295 170M292 167C294 220 291 270 293 321M296 318C210 320 130 317 54 319M57 322C55 270 59 220 56 167"/>
+            <path class="thick" d="M70 183C140 181 210 184 280 182C282 225 279 265 281 305C210 307 140 304 70 306C68 265 72 225 70 183Z"/>
+          </g>
+
+          <!-- curly arrow + "featured strips" -->
+          <g class="ink thin">
+            <path d="M289 364C301 355 298 341 286 338C277 336 274 331 275 324"/>
+            <path d="M268 332L275 323L283 330"/>
+          </g>
+          <text class="art-hand" x="270" y="386" font-size="21" text-anchor="middle">featured</text>
+          <text class="art-hand" x="270" y="407" font-size="21" text-anchor="middle">strips</text>
+
+          <!-- coin plate with four screws -->
+          <g class="ink thin">
+            <path d="M157 390C170 389 185 391 197 389C198 402 196 415 198 428C185 429 170 427 157 428C156 415 158 402 157 390Z"/>
+            <circle cx="163" cy="396" r="2"/><circle cx="191" cy="396" r="2"/>
+            <circle cx="163" cy="422" r="2"/><circle cx="191" cy="422" r="2"/>
+            <path d="M171 406h12a3 3 0 0 1 0 6h-12a3 3 0 0 1 0-6z"/>
+          </g>
+
+          <!-- print slot with T divider -->
+          <g class="ink">
+            <path d="M157 433C170 432 185 434 197 432C199 465 196 495 198 527C185 528 170 526 157 527C156 495 158 465 157 433Z"/>
+            <path class="thin" d="M163 440C172 439 182 441 191 440L191 519C182 520 172 518 163 519Z"/>
+            <path class="thin" d="M163 452L191 451M175 452L175 519M179 452L179 519"/>
+          </g>
+
+          <!-- middle column: curtain (two halves so it can part) -->
+          <g class="ink thin curtain curtain--left" id="curtain-left">
+            <path d="M394 150C384 215 380 290 391 350C400 400 414 432 424 462"/>
+            <path d="M418 151C412 220 424 280 416 340C410 395 425 430 434 461"/>
+            <path d="M442 150C450 215 436 285 446 345C454 400 440 435 448 463"/>
+            <path d="M466 151C460 220 472 290 464 350C458 405 470 440 466 464"/>
+            <path d="M424 462C428 470 432 468 434 461C438 470 444 470 448 463C454 471 462 470 466 464"/>
+          </g>
+          <g class="ink thin curtain curtain--right" id="curtain-right">
+            <path d="M490 150C496 215 484 290 492 350C498 400 486 440 490 465"/>
+            <path d="M514 151C508 220 520 290 512 350C506 405 518 440 512 465"/>
+            <path d="M538 150C532 220 544 290 536 350C530 400 540 440 536 466"/>
+            <path d="M466 464C472 472 484 472 490 465C496 473 506 473 512 465C518 474 530 473 536 466"/>
+          </g>
+
+          <!-- stool: seat, pole, base -->
+          <g class="ink filled">
+            <path d="M406 479C405 488 408 494 414 497C440 506 478 506 502 497C508 494 511 488 510 479"/>
+            <path d="M406 478C405 466 510 465 510 478C511 490 406 491 406 478Z"/>
+            <path d="M451 503C450 535 453 565 451 594M466 503C467 535 464 565 466 594"/>
+            <path d="M426 600C426 588 492 588 492 600C492 612 426 613 426 600Z"/>
+          </g>
+
+          <!-- right column: mirror with glare marks -->
+          <g class="ink">
+            <path d="M562 172C590 170 620 173 649 171C651 230 647 290 650 349C620 351 590 348 562 350C560 290 564 230 562 172Z"/>
+            <path class="thin" d="M578 196L594 184M583 205L601 191M606 336L626 321M614 341L631 329"/>
+          </g>
+        </svg>
+
+        <!-- featured strips: the 4 newest PNGs in the Captures folder (app.js) -->
+        <div class="ov featured" id="featured" role="list" aria-label="Featured strips"
+             style="--x:76; --y:187; --w:200; --h:114"></div>
+
+        <button class="ov btn btn--enter" id="enter-btn" type="button"
+                style="--x:361; --y:306; --w:162; --h:72; --fs:21">
+          enter <svg class="icon" aria-hidden="true"><use href="#i-enter"/></svg>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==============================================================
+         SCREENS 2 + 3 — Inside the booth: frame select, camera, review
+         ============================================================== -->
+    <section class="screen" id="screen-booth" data-screen="booth" aria-label="Inside the photobooth" hidden>
+      <div class="stage stage--inside" style="--vw:700; --vh:880">
+        <svg class="art boil" viewBox="0 0 700 880" aria-hidden="true" focusable="false">
+          <!-- small double-outlined box at the top -->
+          <g class="ink thin">
+            <path d="M284 6C330 4 370 7 415 5C416 20 414 34 415 49C370 50 330 48 284 50C283 35 285 20 284 6Z"/>
+            <path d="M291 12C330 11 370 13 408 12C409 24 407 33 408 43C370 44 330 42 291 43C290 33 292 24 291 12Z"/>
+          </g>
+
+          <!-- the screen (thick double border) -->
+          <g class="ink xthick">
+            <path d="M201 86C300 83 400 88 496 85Q505 85 505 94C507 200 503 350 506 476Q506 486 496 486C400 489 300 484 201 487Q192 487 192 477C190 350 194 200 191 95Q191 86 201 86Z"/>
+            <path class="screen-fill" d="M224 112C300 110 400 113 476 111Q482 111 482 117C484 220 480 350 483 451Q483 457 476 457C400 459 300 456 224 458Q218 458 218 452C216 350 220 220 217 118Q217 112 224 112Z"/>
+          </g>
+
+          <!-- "$0 = 4pics" stamp -->
+          <path class="ink" d="M590 372C615 371 633 391 632 416C631 442 612 460 586 459C560 458 543 440 544 414C545 390 562 372 592 374"/>
+          <text class="art-hand" x="588" y="406" font-size="25" text-anchor="middle">$0</text>
+          <text class="art-hand" x="588" y="421" font-size="18" text-anchor="middle">=</text>
+          <text class="art-hand" x="588" y="445" font-size="24" text-anchor="middle">4pics</text>
+
+          <!-- instruction panel with hand-drawn dividers -->
+          <g class="ink xthick">
+            <path d="M50 612C200 609 400 613 533 611C556 611 568 625 568 645C570 690 566 730 568 760C568 780 555 792 533 792C400 795 200 790 50 793C28 793 15 780 15 760C14 720 17 680 15 645C15 625 28 611 50 612Z"/>
+          </g>
+          <g class="ink thick">
+            <path d="M198 628C200 680 196 730 199 778"/>
+            <path d="M378 626C380 680 376 730 379 778"/>
+          </g>
+
+          <!-- control box: LED (HTML button), slot, square -->
+          <g class="ink thick">
+            <path d="M585 616C610 614 650 617 683 615C685 700 681 790 684 874C650 876 610 873 585 875C583 790 587 700 585 616Z"/>
+            <path class="thin" d="M628 700C632 699 637 700 641 700L641 754C637 755 632 754 628 754Z"/>
+            <path d="M609 788C625 787 645 789 660 787C661 805 659 823 661 841C645 842 625 840 609 841C608 823 610 805 609 788Z"/>
+          </g>
+        </svg>
+
+        <button class="ov exit-btn" id="exit-btn" type="button" style="--x:6; --y:6; --w:120; --h:40; --fs:16">
+          <svg class="icon" aria-hidden="true"><use href="#i-left"/></svg> exit
+        </button>
+
+        <!-- everything shown INSIDE the booth's screen -->
+        <div class="ov booth-screen" id="booth-screen" style="--x:224; --y:118; --w:252; --h:333">
+
+          <!-- frame select -->
+          <div class="view view--frames is-active" data-view="frames">
+            <button type="button" class="chevron" id="frame-prev" aria-label="Previous frame">
+              <svg class="icon" aria-hidden="true"><use href="#i-left"/></svg>
+            </button>
+            <figure class="frame-preview">
+              <canvas id="frame-canvas" width="300" height="900" role="img" aria-label="Frame preview"></canvas>
+              <figcaption class="frame-name" id="frame-name" aria-live="polite"></figcaption>
+            </figure>
+            <button type="button" class="chevron" id="frame-next" aria-label="Next frame">
+              <svg class="icon" aria-hidden="true"><use href="#i-right"/></svg>
+            </button>
+          </div>
+
+          <!-- live camera + capture -->
+          <div class="view view--camera" data-view="camera" hidden>
+            <div class="cam" id="cam">
+              <video class="cam__video live-filter" id="cam-video" autoplay muted playsinline></video>
+              <img class="cam__freeze live-filter" id="cam-freeze" alt="" hidden>
+              <p class="cam__loading" id="cam-loading">starting camera…</p>
+              <div class="cam__count" id="cam-count" aria-live="assertive"></div>
+              <div class="cam__flash" id="cam-flash"></div>
+            </div>
+            <div class="cam__progress" id="cam-progress" aria-live="polite"></div>
+            <p class="screen-hint" id="cam-hint">press the green button to start</p>
+          </div>
+
+          <!-- camera problem -->
+          <div class="view view--error" data-view="error" hidden>
+            <p class="error-title">oh no!</p>
+            <p class="error-text" id="cam-error-msg" role="alert"></p>
+            <button type="button" class="btn btn--small" id="cam-retry">
+              try again <svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg>
+            </button>
+          </div>
+
+          <!-- the four shots, ready to print -->
+          <div class="view view--review" data-view="review" hidden>
+            <div class="review-grid live-filter" id="review-grid" role="list" aria-label="Your photos"></div>
+            <p class="screen-hint">printing your photos…</p>
+          </div>
+        </div>
+
+        <!-- b&w / color toggle -->
+        <div class="ov toggle-row" style="--x:205; --y:512; --w:290; --h:50; --fs:19">
+          <button type="button" class="toggle-label" data-filter="bw">b&amp;w</button>
+          <button type="button" class="lever boil" id="filter-toggle" role="switch" aria-checked="true" aria-label="Color photos">
+            <svg viewBox="0 0 100 44" aria-hidden="true" focusable="false">
+              <g class="lever__arm">
+                <path class="ink thick filled" d="M50 16L14 13C8 13 8 31 14 31L50 28"/>
+                <path class="ink thin" d="M14 13C19 13 19 31 14 31"/>
+              </g>
+              <path class="ink thick filled" d="M50 9C58 9 63 15 63 22C63 30 57 35 50 35C42 35 37 29 37 22C37 15 43 9 51 9"/>
+            </svg>
+          </button>
+          <button type="button" class="toggle-label" data-filter="color">color</button>
+        </div>
+
+        <!-- instructions -->
+        <ol class="ov steps boil" style="--x:15; --y:612; --w:553; --h:180; --fs:15.5">
+          <li class="step"><span class="step__num" aria-hidden="true">1</span><span>Choose b&amp;w or color filters with the toggle switch</span></li>
+          <li class="step"><span class="step__num" aria-hidden="true">2</span><span>Choose a frame using the arrows on the sides</span></li>
+          <li class="step"><span class="step__num" aria-hidden="true">3</span><span>Press the green button to start: 4 photos are taken and printed automatically</span></li>
+        </ol>
+
+        <!-- the green / red button -->
+        <p class="ov control-label" id="control-label" style="--x:570; --y:570; --w:128; --h:38; --fs:21" aria-hidden="true">start</p>
+        <button type="button" class="ov led is-ready" id="led-btn" aria-label="Start taking photos with this frame"
+                style="--x:602; --y:623; --w:64; --h:64">
+          <span class="led__light" aria-hidden="true"></span>
+        </button>
+      </div>
+    </section>
+
+    <!-- ==============================================================
+         SCREEN 4 — Printing: close-up of the delivery slot
+         ============================================================== -->
+    <section class="screen" id="screen-print" data-screen="print" aria-label="Printing your photos" hidden>
+      <div class="stage stage--slot" id="slot-stage" style="--vw:240; --vh:690">
+        <svg class="art" viewBox="0 0 240 690" aria-hidden="true" focusable="false">
+          <!-- plate with four screws -->
+          <g class="ink">
+            <path d="M32 20C80 18 160 21 209 19C211 80 207 140 210 201C160 203 80 200 32 202C30 140 34 80 32 20Z"/>
+          </g>
+          <g class="ink thin">
+            <circle cx="48" cy="36" r="6"/><circle cx="193" cy="36" r="6"/>
+            <circle cx="48" cy="186" r="6"/><circle cx="193" cy="186" r="6"/>
+          </g>
+          <!-- slot box -->
+          <path class="ink" d="M32 218C80 216 160 219 209 217C211 370 207 520 210 671C160 673 80 670 32 672C30 520 34 370 32 218Z"/>
+          <!-- grey T divider -->
+          <path class="t-divider" d="M66 334L176 333L176 345L127 345L127 636L115 636L115 345L66 346Z"/>
+          <!-- slot opening -->
+          <path class="ink" d="M65 250C100 249 140 251 177 250C179 380 176 510 178 637C140 638 100 636 65 637C64 510 66 380 65 250Z"/>
+        </svg>
+
+        <div class="ov plate-text" role="status" style="--x:46; --y:44; --w:148; --h:140; --fs:16">
+          <span>PHOTOS<br>DELIVERED<br>HERE IN<br><span id="delivery-n">4</span> SECONDS</span>
+          <svg class="plate-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v9h4l-7 8-7-8h4z"/></svg>
+        </div>
+
+        <!-- the strip feeds down into this clipped opening -->
+        <div class="ov feeder" style="--x:67; --y:252; --w:108; --h:383">
+          <button type="button" class="feeder__strip" id="feed-strip" aria-label="Show my photostrip" hidden>
+            <img id="feed-img" alt="">
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==============================================================
+         SCREEN 5 — Result
+         ============================================================== -->
+    <section class="screen" id="screen-result" data-screen="result" aria-labelledby="result-title" hidden>
+      <h2 id="result-title" class="sr-only">Your photostrip</h2>
+      <div class="stage stage--result" style="--vw:740; --vh:720">
+        <svg class="art" viewBox="0 0 740 720" aria-hidden="true" focusable="false">
+          <!-- "your photostrip!" with a curly arrow (line boil, like the booth page) -->
+          <g class="boil">
+            <g transform="rotate(-6 590 70)">
+              <text class="art-hand" x="548" y="52" font-size="34">your</text>
+              <text class="art-hand" x="560" y="92" font-size="34">photostrip!</text>
+            </g>
+            <g class="ink thin">
+              <path d="M598 106C604 126 588 140 572 134C558 128 568 112 580 120C592 128 572 154 500 160"/>
+              <path d="M512 150L499 160L513 168"/>
+            </g>
+          </g>
+
+          <!-- "tag me" (hidden when no socials are configured) -->
+          <g id="tagme-art">
+            <text class="art-hand" x="96" y="500" font-size="28">tag</text>
+            <g class="ink thin">
+              <path d="M141 489C144 497 154 497 157 489"/>
+            </g>
+            <circle class="art-dot" cx="145" cy="482" r="1.8"/>
+            <circle class="art-dot" cx="153" cy="482" r="1.8"/>
+            <text class="art-hand" x="112" y="528" font-size="28">me</text>
+            <g class="ink thin">
+              <path d="M146 520C162 518 166 532 152 540"/>
+              <path d="M160 536L151 541L157 549"/>
+            </g>
+          </g>
+        </svg>
+
+        <img class="ov result-strip" id="result-img" alt="Your photostrip"
+             style="--x:263; --y:30; --w:214; --h:642">
+
+        <ul class="ov result-socials" id="result-socials" aria-label="Tag me"
+            style="--x:90; --y:558; --w:170; --h:120; --fs:15"></ul>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn" id="btn-print">print <svg class="icon" aria-hidden="true"><use href="#i-print"/></svg></button>
+        <button type="button" class="btn" id="btn-qr"><span id="btn-qr-label">View QR</span> <svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg></button>
+        <button type="button" class="btn btn--video" id="btn-qr-video" hidden disabled><span id="btn-qr-video-label">View QR for video</span> <svg class="icon" aria-hidden="true"><use href="#i-qr"/></svg></button>
+        <button type="button" class="btn" id="btn-restart">restart <svg class="icon" aria-hidden="true"><use href="#i-restart"/></svg></button>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================================================================
+       Dialogs
+       ================================================================ -->
+
+  <!-- QR code for the phone -->
+  <dialog class="modal modal--qr" id="modal-qr" aria-labelledby="qr-title">
+    <button type="button" class="modal__close" data-close aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+    <h2 class="modal__title" id="qr-title">scan me!</h2>
+    <div class="qr-ok" id="qr-ok">
+      <div class="qr-box" id="qr-box"></div>
+      <p class="qr-line" id="qr-line">Scan to download on your phone</p>
+      <p class="qr-url" id="qr-url"></p>
+    </div>
+    <div class="qr-error" id="qr-error" hidden>
+      <p id="qr-error-text"></p>
+      <button type="button" class="btn btn--small" id="qr-anyway">show QR anyway</button>
+    </div>
+  </dialog>
+
+  <!-- operator gallery (press G on the landing screen) -->
+  <dialog class="modal modal--gallery" id="modal-gallery" aria-labelledby="gallery-title">
+    <button type="button" class="modal__close" data-close aria-label="Close">
+      <svg class="icon" aria-hidden="true"><use href="#i-close"/></svg>
+    </button>
+    <h2 class="modal__title" id="gallery-title">past strips</h2>
+    <p class="modal__note">Operator view · newest first · stored in this browser only.</p>
+    <ul class="gallery" id="gallery-list"></ul>
+  </dialog>
+
+  <!-- one-time operator setup -->
+  <dialog class="modal modal--setup" id="modal-setup" aria-labelledby="setup-title">
+    <h2 class="modal__title" id="setup-title">operator setup</h2>
+    <div class="modal__body">
+      <p>Choose the <strong>Captures</strong> folder inside the photobooth project. Finished strips are saved there so phones can download them from the QR code.</p>
+      <p class="setup-msg" id="setup-msg" role="alert" hidden></p>
+    </div>
+    <div class="modal__actions">
+      <button type="button" class="btn" id="setup-pick">Select Captures folder <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></button>
+      <button type="button" class="btn" id="setup-anyway" hidden>use it anyway</button>
+      <button type="button" class="link-btn" id="setup-skip">skip for now (strips will download)</button>
+    </div>
+  </dialog>
+
+  <!-- operator helpers -->
+  <button type="button" class="reconnect-btn" id="reconnect-btn" hidden>
+    <svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg> Reconnect Captures folder
+  </button>
+  <button type="button" class="fullscreen-btn" id="fullscreen-btn" aria-label="Toggle fullscreen" aria-pressed="false">
+    <svg class="icon" aria-hidden="true"><use href="#i-fullscreen"/></svg>
+  </button>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- only this is visible when printing -->
+  <div class="print-area" id="print-area" aria-hidden="true">
+    <img id="print-img" alt="">
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="lib/qrcode.min.js"></script>
+  <script src="js/frames.js"></script>
+  <script src="js/strip.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/camera.js"></script>
+  <script src="js/video.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
