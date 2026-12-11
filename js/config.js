@@ -26,7 +26,7 @@ const CONFIG = {
   VIDEO_SECONDS: 6,         // length of the video file (the clips loop until then)
   DELIVERY_SECONDS: 4,      // "PHOTOS DELIVERED HERE IN N SECONDS"
   MAX_LOCAL_RECORDS: 30,    // strip history kept in localStorage (operator gallery)
-  IDLE_RESET_SECONDS: 10,   // back to the "enter" screen after this much inactivity
+  IDLE_RESET_SECONDS: 20,   // after this much inactivity the page blurs: "continue" or "start over"
   QR_IDLE_SECONDS: 60,      // longer while the QR code is open, so guests can scan it
 
   // Google Drive (google-drive/Code.gs web app). Needed on GitHub Pages / any
@@ -36,8 +36,8 @@ const CONFIG = {
   //   DRIVE_TOKEN:      the same value as TOKEN in the Apps Script
   // On a public website these two values can be read by anyone; the script
   // only accepts real booth photos/videos, so the worst case is junk strips.
-  DRIVE_SCRIPT_URL: 'https://script.google.com/macros/s/AKfycbzxqE4d2qL4a6Ywcq6a0E9E00bOJgB992KL4O2oqyKTaF4Y3q2ayKz8v3RI8eOvU6g3/exec',
-  DRIVE_TOKEN: '1bca8103b7c119ef015d3328620df42cef2e3321',
+  DRIVE_SCRIPT_URL: '',
+  DRIVE_TOKEN: '',
 
   // Printed in the footer of every frame, next to the logo.
   COMPANY_NAME: 'FUJI-HAYA ELECTRIC CORP. OF PHILS.',
